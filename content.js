@@ -87,3 +87,28 @@ const ENTRIES = [
       { p: "" }, { link: "", label: "", source: "" },
   ]},
 ];
+
+/* =====================================================================
+   WORKS CITED — one entry per line, in MLA format.
+   Use <i>...</i> for italic titles. Order doesn't matter: entries are
+   sorted alphabetically on the page automatically (MLA order).
+   ===================================================================== */
+const CITATIONS = [
+  "",
+];
+
+/* DISCLAIMERS — one paragraph per line (fair use, image credits, etc.) */
+const DISCLAIMERS = [
+  "",
+];
+
+/* ABOUT — your information, shown at the very bottom. Leave "" to hide a line. */
+const ABOUT = {
+  name: "",
+  course: "",
+  instructor: "",
+  school: "",
+  date: "",
+  email: "",
+  note: "",      // optional short line (e.g. acknowledgments)
+};

@@ -12,11 +12,14 @@
     --ink: #2b2620;
     --muted: #8a8174;
     --rule: #cfc5b3;
-    --accent: #8c2f23;
+    --accent: #b3201b;      /* Iranian flag red */
+    --accent-rim: rgba(179,32,27,.22);
+    --gold: #d9a93c;
+    --ir-green: #239f40;    /* Iranian flag green */
     --zoom-time: .9s;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; }
+  html, body { margin: 0; overflow-x: clip; }
   body { background: var(--paper); color: var(--ink);
          font-family: Georgia, "Times New Roman", serif; }
   body.zoomed { overflow: hidden; }
@@ -27,11 +30,11 @@
   header { position: absolute; top: 0; left: 0; right: 0; z-index: 5;
            padding: 28px 16px 0; text-align: center; pointer-events: none;
            transition: opacity .4s ease; }
-  header h1 { margin: 0; font-weight: normal; font-size: 28px; }
+  header h1 { margin: 0; font-weight: normal; font-size: 28px; color: var(--accent); }
   header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
   .hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center;
           color: var(--muted); font-size: 13px; transition: opacity .4s ease;
-          pointer-events: none; padding: 0 16px; }
+          pointer-events: none; padding: 0 170px; }
   body.zoomed header, body.zoomed .hint { opacity: 0; }
 
   #viewport { position: absolute; inset: 0; perspective: 1100px;
@@ -70,9 +73,12 @@
   /* invisible padding so years are easy to click */
   .stop::before { content: ""; position: absolute; left: -28px; top: -28px;
                   width: 56px; height: 56px; border-radius: 50%; }
-  .stop:hover .dot, .stop:focus-visible .dot { transform: scale(1.6); }
-  .stop:hover .yr, .stop:focus-visible .yr { transform: translateX(-50%) scale(1.25); }
-  .stop.active .dot, .stop.note.active .dot { background: radial-gradient(circle at 34% 30%, #d0695a 0%, #8c2f23 55%, #5c1d15 100%); }
+  .stop:hover .dot, .stop.near .dot, .stop:focus-visible .dot { transform: scale(1.6); }
+  .stop:hover .yr, .stop.near .yr, .stop:focus-visible .yr { transform: translateX(-50%) scale(1.25); }
+  .stop.active .dot, .stop.note.active .dot,
+  .stop:hover .dot, .stop.near .dot, .stop:focus-visible .dot { background: radial-gradient(circle at 34% 30%, #e86a5e 0%, #b3201b 55%, #6f120e 100%); }
+  .stop:hover .yr, .stop.near .yr, .stop:focus-visible .yr { color: var(--accent); }
+  #stage:has(.stop.near) #viewport { cursor: pointer; }
   .stop.active .yr { color: var(--accent); top: auto; bottom: 14px; }
   /* tunnel: everything is drawn larger because it sits further away */
   body.tunnel .wdot { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
@@ -91,6 +97,18 @@
   #plane svg { width: 100%; height: 100%; display: block;
                filter: drop-shadow(0 3px 3px rgba(43,38,32,.25)); }
   #plane.hidden { opacity: 0; }
+  /* gold sparkles trailing the airplane */
+  .spark { position: fixed; left: 0; top: 0; z-index: 49; pointer-events: none;
+           width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
+           background: var(--gold);
+           clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+           filter: drop-shadow(0 0 3px rgba(217,169,60,.8));
+           animation: spark 700ms ease-out forwards; }
+  @keyframes spark {
+    from { opacity: 1; transform: translate(var(--x0), var(--y0)) scale(1) rotate(0deg); }
+    to   { opacity: 0; transform: translate(var(--x1), var(--y1)) scale(.2) rotate(90deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { .spark { display: none; } }
   #stage.dragging ~ #plane svg { transform: scale(.85); }
 
   /* ---- liquid-glass detail panel ---- */
@@ -104,7 +122,8 @@
     backdrop-filter: blur(18px) saturate(160%);
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     border: 1px solid rgba(255,255,255,.7);
-    box-shadow: 0 20px 50px rgba(43,38,32,.18),
+    box-shadow: 0 0 0 1px var(--accent-rim), 0 0 24px rgba(179,32,27,.08),
+                0 20px 50px rgba(43,38,32,.18),
                 inset 0 1px 0 rgba(255,255,255,.9),
                 inset 0 -1px 0 rgba(43,38,32,.06);
   }
@@ -124,7 +143,9 @@
 
   /* ---- entry layout inside the glass panel ---- */
   .entry-head { margin-bottom: 8px; }
-  .entry-head h2 { margin: 0; font-weight: normal; font-size: 28px; line-height: 1.2; }
+  .entry-head h2 { margin: 0; font-weight: normal; font-size: 28px; line-height: 1.2; color: var(--accent); }
+  /* red drop-cap on the first paragraph of each entry */
+  #panel p.lead::first-letter { float: left; font-size: 3.4em; line-height: .82; padding: 6px 8px 0 0; color: var(--accent); }
   .entry-head .subtitle { margin: 6px 0 0; color: var(--muted); font-style: italic; font-size: 16px; }
   #panel p { font-size: 17px; line-height: 1.65; margin: 0 0 1em; }
   .text { margin: 18px 0; }
@@ -155,9 +176,50 @@
     .row.flip .text { order: 0; }
   }
 
-  /* ---- works cited / footer (stub) ---- */
-  #cited { max-width: 820px; margin: 0 auto; padding: 80px 16px 64px; }
-  #cited h2 { font-weight: normal; font-size: 26px; margin: 0 0 28px; text-align: center; }
+  /* ---- works cited / footer ---- */
+  #cited { position: relative; max-width: 860px; margin: 0 auto; padding: 96px 16px 72px; }
+  /* shared liquid-glass look (same recipe as the year panel) */
+  .glass {
+    background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.22));
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255,255,255,.7);
+    box-shadow: 0 0 0 1px var(--accent-rim), 0 0 24px rgba(179,32,27,.08),
+                0 20px 50px rgba(43,38,32,.14),
+                inset 0 1px 0 rgba(255,255,255,.9),
+                inset 0 -1px 0 rgba(43,38,32,.06);
+  }
+  #cited .card { position: relative; border-radius: 26px; padding: 32px 36px; margin: 0 0 28px; }
+  /* faint dotted wave behind the cards so the glass has something to blur */
+  .cited-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+              overflow: visible; }
+  .cited-bg circle { fill: var(--ink); opacity: .22; }
+  #cited h2 { font-weight: normal; font-size: 30px; margin: 0 0 28px; text-align: center; color: var(--accent); }
+  #cited h3 { font-weight: normal; font-size: 20px; margin: 0 0 16px; color: var(--accent); }
+  @media (max-width: 700px) { #cited .card { padding: 24px 20px; border-radius: 20px; } }
+  .citations { list-style: none; margin: 0; padding: 0; }
+  .citations li { font-size: 16px; line-height: 2; padding-left: 0.5in; text-indent: -0.5in;
+                  margin: 0; overflow-wrap: anywhere; }   /* MLA hanging indent */
+  .citations a { color: inherit; }
+  .disclaimers p { font-size: 15px; line-height: 1.7; color: var(--ink); margin: 0 0 1em; }
+  .about { font-size: 15px; line-height: 1.8; }
+  .about div:first-child { font-size: 18px; }
+  .about a { color: var(--accent); }
+  .about .muted { color: var(--muted); }
+  .to-top { position: relative; display: block; margin: 48px auto 0; border-radius: 999px;
+            padding: 10px 22px; font: 14px Georgia, serif; color: var(--ink); cursor: pointer;
+            transition: transform .2s ease; }
+  .to-top:hover { transform: translateY(-2px); }
+
+  /* small button on the timeline that jumps to the works cited */
+  #toCited { position: absolute; right: 20px; bottom: 14px; z-index: 6; cursor: pointer;
+             background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.8);
+             backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+             box-shadow: 0 4px 14px rgba(43,38,32,.12); border-radius: 999px;
+             padding: 8px 16px; font: 14px Georgia, serif; color: var(--ink);
+             transition: opacity .4s ease; }
+  body.zoomed #toCited { opacity: 0; pointer-events: none; }
+  @media (max-width: 700px) { .hint { bottom: 56px; padding: 0 16px; } }
 </style>
 </head>
 <body>
@@ -173,13 +235,24 @@
     </div>
   </div>
   <div class="hint" id="hint"></div>
+  <button id="toCited">Works Cited ↓</button>
 </section>
 
 <section id="cited">
-  <h2>Works Cited</h2>
-  <div class="slot">[Citation entries]</div>
-  <div class="slot">[Disclaimers]</div>
-  <div class="slot">[Your information]</div>
+  <svg class="cited-bg" id="citedBg" aria-hidden="true"></svg>
+  <div class="glass card">
+    <h2>Works Cited</h2>
+    <ul class="citations" id="citations"></ul>
+  </div>
+  <div class="glass card">
+    <h3>About</h3>
+    <div class="about" id="about"></div>
+  </div>
+  <div class="glass card">
+    <h3>Disclaimer</h3>
+    <div class="disclaimers" id="disclaimers"></div>
+  </div>
+  <button class="to-top glass" id="toTop">↑ Back to the timeline</button>
 </section>
 
 <button id="close" aria-label="Back to timeline">×</button>
@@ -227,6 +300,7 @@ const Z_OUT      = -450; // furthest you can pull back
 const TILT_Y     = 10;
 const MAX_SPEED  = 16;
 const DOT_GAP    = 13;
+const RED_REACH  = 90;   // how far the green tint spreads along the wave from each year
 const ZOOM       = 3.2;
 
 const DEADZONE   = 0.10;  // middle area of the screen where you hover in place
@@ -241,8 +315,8 @@ const closeBtn = document.getElementById("close");
 const plane = document.getElementById("plane");
 document.body.classList.add(MODE);
 document.getElementById("hint").textContent = MODE === "tunnel"
-  ? "Mouse up to fly forward in time, down to fly back, left/right to steer · click a year to zoom in · scroll down for works cited"
-  : "Mouse left/right to fly through time, up to fly into the depth, down to pull back · hold and drag to reposition · click a year to zoom in · scroll down for works cited";
+  ? "Mouse up to fly forward in time, down to fly back, left/right to steer · click a year to zoom in · scroll down or use the button for works cited"
+  : "Mouse left/right: fly through time · up/down: into or out of the depth · hold and drag to reposition · click a year to open it";
 
 let current = null, hovering = false, speed = 0, moved = false;
 let mouse = { x: 0.5, y: 0.5, inside: false };
@@ -251,9 +325,7 @@ function makeStop(e, i, cls) {
   const b = document.createElement("button");
   b.className = `stop ${e.type} ${cls}`;
   b.innerHTML = `<span class="dot"></span><span class="yr">${e.year}</span>`;
-  b.addEventListener("click", () => { if (!moved) zoomTo(i); });
-  b.addEventListener("mouseenter", () => hovering = true);
-  b.addEventListener("mouseleave", () => hovering = false);
+  b.dataset.i = i;          // clicks are handled by the "magnet" below
   e.btn = b;
   return b;
 }
@@ -351,6 +423,13 @@ const S = {
       const d = document.createElement("div");
       d.className = "wdot";
       d.style.left = x + "px"; d.style.top = S.waveY(x) + "px";
+      const dist = Math.abs(near - ni) * SPACING;               // px to nearest year
+      if (ni >= 0 && ni < ENTRIES.length && dist < RED_REACH) {
+        const t = Math.sqrt(1 - dist / RED_REACH);
+        d.style.background = `color-mix(in srgb, var(--ir-green) ${Math.round(t * 100)}%, var(--ink))`;
+        d.style.opacity = (0.5 + 0.45 * t).toFixed(2);
+        d.style.width = d.style.height = (3 + 1.2 * t).toFixed(1) + "px";
+      }
       d.dataset.z = S.waveZ(x);
       world.appendChild(d);
     }
@@ -398,8 +477,10 @@ const S = {
       S.camZ = Math.min(Z_IN, Math.max(Z_OUT, S.camZ + S.zSpeed));
       const tX = mouse.inside ? (mouse.y - 0.5) * -2 * TILT_X : 0;
       const tY = mouse.inside ? (mouse.x - 0.5) * 2 * TILT_Y : 0;
-      S.rotX += (tX - S.rotX) * 0.06;
-      S.rotY += (tY - S.rotY) * 0.06;
+      if (!hovering) {        // hold the camera still while aiming at a year
+        S.rotX += (tX - S.rotX) * 0.06;
+        S.rotY += (tY - S.rotY) * 0.06;
+      }
     }
     S.apply();
   },
@@ -426,7 +507,13 @@ function animate(fn) {
   animate.t = setTimeout(() => document.body.classList.remove("animating"), 950);
 }
 
-function loop() { M.frame(); requestAnimationFrame(loop); }
+function loop() {
+  M.frame();
+  if (mouse.inside && planePos && !dragStart) updateNear(planePos.x, planePos.y);
+  const sp = Math.abs(speed) + Math.abs(MODE === "side" ? S.zSpeed : 0);
+  if (sp > 1.5) sparkle(Math.min(sp / 25, 0.6));
+  requestAnimationFrame(loop);
+}
 
 /* ---- shared: open / close a year ---- */
 function zoomTo(i) {
@@ -494,11 +581,12 @@ function render(e) {
       ${e.type === "film" ? (has(e.subtitle) ? `<p class="subtitle">${e.subtitle}</p>` : empty("[Film title · Director]")) : ""}
     </div>`;
   const blocks = e.blocks || [];
-  let side = 0;
+  let side = 0, first = true;
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
     if ("p" in b) {
-      const text = has(b.p) ? `<p>${b.p}</p>` : empty("[Paragraph]");
+      const text = has(b.p) ? `<p${first ? ' class="lead"' : ""}>${b.p}</p>` : empty("[Paragraph]");
+      if (has(b.p)) first = false;
       if (isMedia(blocks[i + 1])) {            // paragraph + media side by side
         html += `<div class="row ${side++ % 2 ? "flip" : ""}"><div class="text">${text}</div>${media(blocks[i + 1])}</div>`;
         i++;
@@ -527,7 +615,67 @@ stage.addEventListener("mousemove", ev => {
   last = { x: ev.clientX, y: ev.clientY };
   plane.style.transform = `translate(${ev.clientX}px, ${ev.clientY}px) rotate(${heading}deg)`;
   if (current === null) plane.classList.remove("hidden");
+  planePos = { x: ev.clientX, y: ev.clientY };
+  updateNear(ev.clientX, ev.clientY);
+  sparkle(1);
 });
+
+/* ---- year "magnet": the nearest year within MAGNET px of the cursor lights up,
+   the flying stops, and a click anywhere in that radius opens it ---- */
+const MAGNET = 70;
+let nearIdx = null;
+function updateNear(cx, cy) {
+  if (current !== null) return;
+  let best = null, bestD = MAGNET;
+  ENTRIES.forEach((e, i) => {
+    const r = e.btn.querySelector(".dot").getBoundingClientRect();
+    if (!r.width) return;
+    const d = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  if (best !== nearIdx) {
+    if (nearIdx !== null) ENTRIES[nearIdx].btn.classList.remove("near");
+    if (best !== null) ENTRIES[best].btn.classList.add("near");
+    nearIdx = best;
+  }
+  hovering = best !== null;
+}
+viewport.addEventListener("click", ev => {
+  if (moved || current !== null) return;
+  const hit = ev.target.closest(".stop");
+  if (hit) return zoomTo(+hit.dataset.i);            // clicked right on a year / keyboard
+  updateNear(ev.clientX, ev.clientY);
+  if (nearIdx !== null) zoomTo(nearIdx);
+});
+stage.addEventListener("mouseleave", () => {
+  if (nearIdx !== null) ENTRIES[nearIdx].btn.classList.remove("near");
+  nearIdx = null; hovering = false;
+});
+
+/* ---- gold sparkles: drop a few from the tail as the plane flies ---- */
+const SPARKS_MAX = 40;    // most sparkles on screen at once
+let planePos = null, sparkCount = 0, sparkCarry = 0;
+function sparkle(amount) {
+  if (!planePos || current !== null || plane.classList.contains("hidden")) return;
+  sparkCarry += amount;
+  while (sparkCarry >= 1 && sparkCount < SPARKS_MAX) {
+    sparkCarry -= 1;
+    const rad = heading * Math.PI / 180;
+    const tx = planePos.x - Math.cos(rad) * 14, ty = planePos.y - Math.sin(rad) * 14;  // tail
+    const drift = 18 + Math.random() * 22, spread = (Math.random() - 0.5) * 26;
+    const el = document.createElement("div");
+    el.className = "spark";
+    el.style.setProperty("--x0", tx + "px");
+    el.style.setProperty("--y0", ty + "px");
+    el.style.setProperty("--x1", (tx - Math.cos(rad) * drift - Math.sin(rad) * spread) + "px");
+    el.style.setProperty("--y1", (ty - Math.sin(rad) * drift + Math.cos(rad) * spread + 8) + "px");
+    if (Math.random() < 0.4) el.style.width = el.style.height = "6px";
+    document.body.appendChild(el);
+    sparkCount++;
+    el.addEventListener("animationend", () => { el.remove(); sparkCount--; });
+  }
+  sparkCarry = Math.min(sparkCarry, 1);
+}
 stage.addEventListener("mouseleave", () => {
   mouse.inside = false; plane.classList.add("hidden"); last = null;
 });
@@ -546,7 +694,7 @@ viewport.addEventListener("pointerdown", ev => {
 window.addEventListener("pointermove", ev => {
   if (!dragStart) return;
   const dx = ev.clientX - dragStart.x, dy = ev.clientY - dragStart.y;
-  if (dx * dx + dy * dy > 36) { moved = true; stage.classList.add("dragging"); }
+  if (dx * dx + dy * dy > 144) { moved = true; stage.classList.add("dragging"); }
   if (!moved) return;
   if (MODE === "tunnel") T.tS = Math.min(T.maxS(), Math.max(T.minS(), dragStart.pos - dx * 3));
   else {
@@ -559,6 +707,49 @@ window.addEventListener("pointerup", () => { stage.classList.remove("dragging");
 window.addEventListener("pointerup", () => { dragStart = null; setTimeout(() => moved = false, 0); });
 
 window.addEventListener("resize", () => { M.build(); if (current !== null) M.zoomTo(ENTRIES[current]); });
+/* ---- works cited / disclaimer / about, from content.js ---- */
+function renderCited() {
+  const plain = t => t.replace(/<[^>]+>/g, "").replace(/^[\s"“'‘]+/, "").toLowerCase();
+  const cites = CITATIONS.filter(has).sort((a, b) => plain(a).localeCompare(plain(b)));
+  // turn bare URLs into links
+  const linkify = t => t.replace(/(^|[\s(])(https?:\/\/[^\s<)]+?)([.,;]?)(?=\s|$|\))/g,
+    (m, pre, url, punct) => `${pre}<a href="${url}" target="_blank" rel="noopener">${url}</a>${punct}`);
+  document.getElementById("citations").innerHTML = cites.length
+    ? cites.map(c => `<li>${linkify(c)}</li>`).join("")
+    : `<li style="padding-left:0;text-indent:0">${empty("[Citation entries — MLA, sorted automatically]")}</li>`;
+  const ds = DISCLAIMERS.filter(has);
+  document.getElementById("disclaimers").innerHTML = ds.length
+    ? ds.map(d => `<p>${d}</p>`).join("") : empty("[Disclaimer]");
+  const a = ABOUT, lines = [];
+  if (has(a.name)) lines.push(`<div>${a.name}</div>`);
+  const meta = [a.course, a.instructor, a.school, a.date].filter(has).join(" · ");
+  if (meta) lines.push(`<div class="muted">${meta}</div>`);
+  if (has(a.email)) lines.push(`<div><a href="mailto:${a.email}">${a.email}</a></div>`);
+  if (has(a.note)) lines.push(`<div class="muted">${a.note}</div>`);
+  document.getElementById("about").innerHTML = lines.length ? lines.join("") : empty("[Name · course · instructor · date · email]");
+}
+/* draw the faint dotted waves behind the works cited cards */
+function drawCitedBg() {
+  const svg = document.getElementById("citedBg"), sec = document.getElementById("cited");
+  const w = sec.clientWidth + 400, h = sec.clientHeight;
+  let dots = "";
+  [[0.22, 60, 420], [0.62, 80, 560]].forEach(([yf, amp, len]) => {
+    for (let x = -200; x <= w; x += 13)
+      dots += `<circle cx="${x}" cy="${(h * yf + amp * Math.sin((x / len) * Math.PI * 2)).toFixed(1)}" r="1.6"/>`;
+  });
+  svg.setAttribute("viewBox", `-200 0 ${w} ${h}`);
+  svg.style.left = "-200px"; svg.style.width = w + "px";
+  svg.innerHTML = dots;
+}
+window.addEventListener("resize", drawCitedBg);
+
+document.getElementById("toCited").addEventListener("click", () =>
+  document.getElementById("cited").scrollIntoView({ behavior: "smooth" }));
+document.getElementById("toTop").addEventListener("click", () =>
+  window.scrollTo({ top: 0, behavior: "smooth" }));
+
+renderCited();
+drawCitedBg();
 M.build();
 requestAnimationFrame(loop);
 </script>
