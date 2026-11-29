@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iranian Cinema Timeline</title>
+<style>
+  /* CHECKPOINT 4 — two layouts: "tunnel" (fly into the screen) and "side"
+     (sideways wave). Switch with MODE in the script. */
+  :root {
+    --paper: #f5f0e6;
+    --ink: #2b2620;
+    --muted: #8a8174;
+    --rule: #cfc5b3;
+    --accent: #8c2f23;
+    --zoom-time: .9s;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--paper); color: var(--ink);
+         font-family: Georgia, "Times New Roman", serif; }
+  body.zoomed { overflow: hidden; }
+
+  /* ---- timeline stage (first screen) ---- */
+  #stage { position: relative; height: 100vh; overflow: hidden; cursor: none;
+           user-select: none; -webkit-user-select: none; }
+  header { position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+           padding: 28px 16px 0; text-align: center; pointer-events: none;
+           transition: opacity .4s ease; }
+  header h1 { margin: 0; font-weight: normal; font-size: 28px; }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center;
+          color: var(--muted); font-size: 13px; transition: opacity .4s ease;
+          pointer-events: none; padding: 0 16px; }
+  body.zoomed header, body.zoomed .hint { opacity: 0; }
+
+  #viewport { position: absolute; inset: 0; perspective: 1100px;
+              perspective-origin: 50% 50%; touch-action: pan-y; }
+  #tilt { position: absolute; inset: 0; transform-style: preserve-3d;
+          transform-origin: 50% 50%; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0;
+           transform-style: preserve-3d; will-change: transform; }
+  body.tunnel #world { left: 50%; top: 50%; }
+  body.animating #world,
+  body.animating #tilt { transition: transform var(--zoom-time) cubic-bezier(.65,0,.25,1); }
+
+  /* dotted wave: each dot is its own element so it can sit in 3D */
+  .wdot { position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+          border-radius: 50%; background: var(--ink); opacity: .5; }
+  body.side .wdot { width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px;
+                    transition: transform var(--zoom-time) cubic-bezier(.65,0,.25,1); }
+
+  .stop { position: absolute; left: 0; top: 0; width: 0; height: 0; background: none; border: 0;
+          padding: 0; cursor: none; font: inherit; color: var(--ink);
+          transform-style: preserve-3d; }
+  body.side .stop { transition: transform var(--zoom-time) cubic-bezier(.65,0,.25,1); }
+  .stop .dot { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px;
+               border-radius: 50%; border: 0;
+               background: radial-gradient(circle at 34% 30%, #8d8274 0%, #3b342c 55%, #1f1b16 100%);
+               box-shadow: 0 3px 6px rgba(43,38,32,.3);
+               transition: transform .25s ease, background .25s ease; }
+  .stop .yr { position: absolute; left: 0; transform: translateX(-50%);
+              white-space: nowrap; font-size: 19px;
+              transition: transform .25s ease, font-size .6s ease; }
+  .stop.above .yr { bottom: 14px; }
+  .stop.below .yr { top: 14px; }
+  .stop.note .dot { left: -6px; top: -6px; width: 12px; height: 12px;
+                    background: radial-gradient(circle at 34% 30%, #d9d1c3 0%, #9a9082 55%, #6e655a 100%); }
+  .stop.note .yr { font-size: 16px; color: var(--ink); }
+  /* invisible padding so years are easy to click */
+  .stop::before { content: ""; position: absolute; left: -28px; top: -28px;
+                  width: 56px; height: 56px; border-radius: 50%; }
+  .stop:hover .dot, .stop:focus-visible .dot { transform: scale(1.6); }
+  .stop:hover .yr, .stop:focus-visible .yr { transform: translateX(-50%) scale(1.25); }
+  .stop.active .dot, .stop.note.active .dot { background: radial-gradient(circle at 34% 30%, #d0695a 0%, #8c2f23 55%, #5c1d15 100%); }
+  .stop.active .yr { color: var(--accent); top: auto; bottom: 14px; }
+  /* tunnel: everything is drawn larger because it sits further away */
+  body.tunnel .wdot { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
+  body.tunnel .stop .dot { left: -14px; top: -14px; width: 28px; height: 28px; border-width: 3px; }
+  body.tunnel .stop.note .dot { left: -11px; top: -11px; width: 22px; height: 22px; }
+  body.tunnel .stop .yr { font-size: 40px; bottom: 24px; }
+  body.tunnel .stop.note .yr { font-size: 32px; }
+  body.tunnel .stop::before { left: -50px; top: -50px; width: 100px; height: 100px; }
+  body.tunnel .stop.active .yr { font-size: 64px; bottom: 28px; }
+  body.tunnel .stop.active .dot { transform: scale(1.6); }
+
+  /* ---- paper-airplane cursor ---- */
+  #plane { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none;
+           width: 30px; height: 30px; margin: -15px 0 0 -15px;
+           transition: opacity .2s ease; }
+  #plane svg { width: 100%; height: 100%; display: block;
+               filter: drop-shadow(0 3px 3px rgba(43,38,32,.25)); }
+  #plane.hidden { opacity: 0; }
+  #stage.dragging ~ #plane svg { transform: scale(.85); }
+
+  /* ---- liquid-glass detail panel ---- */
+  #panel {
+    position: fixed; left: 50%; top: 34vh; z-index: 10;
+    width: min(980px, calc(100vw - 32px)); max-height: 62vh; overflow-y: auto;
+    transform: translate(-50%, 24px) scale(.97); opacity: 0; pointer-events: none;
+    transition: opacity .45s ease, transform .45s ease;
+    padding: 28px 28px 32px; border-radius: 26px;
+    background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.22));
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255,255,255,.7);
+    box-shadow: 0 20px 50px rgba(43,38,32,.18),
+                inset 0 1px 0 rgba(255,255,255,.9),
+                inset 0 -1px 0 rgba(43,38,32,.06);
+  }
+  body.open #panel { opacity: 1; pointer-events: auto; transform: translate(-50%, 0) scale(1); }
+  #close {
+    position: fixed; top: 20px; right: 20px; z-index: 11;
+    width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    font: 22px/1 Georgia, serif; color: var(--ink);
+    background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.8);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 6px 18px rgba(43,38,32,.15);
+    opacity: 0; pointer-events: none; transition: opacity .4s ease;
+  }
+  body.open #close { opacity: 1; pointer-events: auto; }
+  .slot { border: 1px dashed rgba(43,38,32,.25); border-radius: 14px; padding: 14px;
+          margin: 12px 0; color: var(--muted); font-size: 14px; }
+
+  /* ---- entry layout inside the glass panel ---- */
+  .entry-head { margin-bottom: 8px; }
+  .entry-head h2 { margin: 0; font-weight: normal; font-size: 28px; line-height: 1.2; }
+  .entry-head .subtitle { margin: 6px 0 0; color: var(--muted); font-style: italic; font-size: 16px; }
+  #panel p { font-size: 17px; line-height: 1.65; margin: 0 0 1em; }
+  .text { margin: 18px 0; }
+  .row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; align-items: start; margin: 22px 0; }
+  .row .text { margin: 0; }
+  .row.flip .text { order: 2; }
+  .solo { margin: 22px 0; }
+  figure.media { margin: 0; }
+  figure.media img { display: block; width: 100%; height: auto; border-radius: 14px;
+                     box-shadow: 0 8px 22px rgba(43,38,32,.16); }
+  .video { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden;
+           background: #1d1a16; box-shadow: 0 8px 22px rgba(43,38,32,.16); }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  figcaption { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+  figcaption .credit { opacity: .8; }
+  figure.media .slot { margin: 0; min-height: 150px; display: flex; align-items: center; justify-content: center; }
+  .linkcard { display: flex; justify-content: space-between; align-items: center; gap: 16px;
+              margin: 22px 0; padding: 16px 20px; border-radius: 16px; text-decoration: none;
+              color: var(--ink); background: rgba(255,255,255,.5);
+              border: 1px solid rgba(255,255,255,.8);
+              box-shadow: 0 4px 14px rgba(43,38,32,.1); transition: transform .2s ease, box-shadow .2s ease; }
+  .linkcard:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(43,38,32,.15); }
+  .lc-label { font-size: 16px; }
+  .lc-source { font-size: 13px; color: var(--accent); white-space: nowrap; }
+  @media (max-width: 700px) {
+    #panel { padding: 20px 18px 24px; }
+    .row { grid-template-columns: 1fr; gap: 14px; }
+    .row.flip .text { order: 0; }
+  }
+
+  /* ---- works cited / footer (stub) ---- */
+  #cited { max-width: 820px; margin: 0 auto; padding: 80px 16px 64px; }
+  #cited h2 { font-weight: normal; font-size: 26px; margin: 0 0 28px; text-align: center; }
+</style>
+</head>
+<body>
+
+<section id="stage">
+  <header>
+    <h1>[Site title]</h1>
+    <p>[Subtitle]</p>
+  </header>
+  <div id="viewport">
+    <div id="tilt">
+      <div id="world"></div>
+    </div>
+  </div>
+  <div class="hint" id="hint"></div>
+</section>
+
+<section id="cited">
+  <h2>Works Cited</h2>
+  <div class="slot">[Citation entries]</div>
+  <div class="slot">[Disclaimers]</div>
+  <div class="slot">[Your information]</div>
+</section>
+
+<button id="close" aria-label="Back to timeline">×</button>
+<section id="panel" aria-live="polite"></section>
+
+<div id="plane" class="hidden" aria-hidden="true">
+  <svg viewBox="0 0 32 32">
+    <path d="M30 16 L3 4 L9 16 L3 28 Z" fill="#fffdf8" stroke="#2b2620" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M30 16 L9 16" stroke="#2b2620" stroke-width="1.2"/>
+    <path d="M9 16 L3 28 L13 17 Z" fill="#e6ddcc" stroke="#2b2620" stroke-width="1" stroke-linejoin="round"/>
+  </svg>
+</div>
+
+<script src="content.js"></script>
+<script>
+/* Years and writing live in content.js */
+
+/* ======== LAYOUT SWITCH ========
+   "tunnel" = the wave runs away from you into the screen; fly forward in time
+   "side"   = the earlier sideways wave (left/right through time)            */
+const MODE = "side";
+
+/* ---- tunnel settings ---- */
+const T_SPACING  = 650;   // distance between years going into the screen
+const T_AMP_X    = 520;   // how far the path bends left/right
+const T_AMP_Y    = 50;    // how far the path bends up/down
+const T_WAVE     = 2800;  // length of one bend
+const T_GROUND   = 170;   // how far below eye level the path runs
+const T_FAR      = 3600;  // how far ahead you can see before things fade out
+const T_SPEED    = 22;    // fastest flying speed
+const T_STEER    = 320;   // how far left/right you can steer
+const T_DOT_GAP  = 30;    // space between dots
+
+/* ---- side settings ---- */
+const USE_3D     = true;  // side mode only: false = flat (no depth / tilt)
+const SPACING    = 220;
+const AMP        = 70;
+const WAVELEN    = 520;
+const DEPTH      = 260;
+const DEPTHLEN   = 900;
+const TILT_X     = 5;    // small up/down tilt for feel
+const Z_SPEED    = 14;   // how fast mouse up/down flies you into / out of the depth
+const Z_IN       = 650;  // furthest you can fly into the screen
+const Z_OUT      = -450; // furthest you can pull back
+const TILT_Y     = 10;
+const MAX_SPEED  = 16;
+const DOT_GAP    = 13;
+const ZOOM       = 3.2;
+
+const DEADZONE   = 0.10;  // middle area of the screen where you hover in place
+const RESPONSE   = 0.13;  // how quickly flying reacts to the mouse (higher = snappier)
+
+const stage = document.getElementById("stage");
+const world = document.getElementById("world");
+const tilt = document.getElementById("tilt");
+const viewport = document.getElementById("viewport");
+const panel = document.getElementById("panel");
+const closeBtn = document.getElementById("close");
+const plane = document.getElementById("plane");
+document.body.classList.add(MODE);
+document.getElementById("hint").textContent = MODE === "tunnel"
+  ? "Mouse up to fly forward in time, down to fly back, left/right to steer · click a year to zoom in · scroll down for works cited"
+  : "Mouse left/right to fly through time, up to fly into the depth, down to pull back · hold and drag to reposition · click a year to zoom in · scroll down for works cited";
+
+let current = null, hovering = false, speed = 0, moved = false;
+let mouse = { x: 0.5, y: 0.5, inside: false };
+
+function makeStop(e, i, cls) {
+  const b = document.createElement("button");
+  b.className = `stop ${e.type} ${cls}`;
+  b.innerHTML = `<span class="dot"></span><span class="yr">${e.year}</span>`;
+  b.addEventListener("click", () => { if (!moved) zoomTo(i); });
+  b.addEventListener("mouseenter", () => hovering = true);
+  b.addEventListener("mouseleave", () => hovering = false);
+  e.btn = b;
+  return b;
+}
+
+/* =====================================================================
+   TUNNEL MODE
+   ===================================================================== */
+const T = {
+  camS: 0, camX: 0, camY: 0, tS: 0, tX: 0, tY: 0, yaw: 0, items: [],
+  px: s => T_AMP_X * Math.sin((s / T_WAVE) * Math.PI * 2),
+  py: s => T_GROUND + T_AMP_Y * Math.sin((s / (T_WAVE * 0.63)) * Math.PI * 2),
+  minS: () => -380,
+  maxS: () => ENTRIES[ENTRIES.length - 1].s - 350,
+
+  build() {
+    world.innerHTML = ""; T.items = [];
+    const end = (ENTRIES.length - 1) * T_SPACING + 1500;
+    for (let s = -300; s <= end; s += T_DOT_GAP) {
+      const d = document.createElement("div");
+      d.className = "wdot";
+      d.style.transform = `translate3d(${T.px(s)}px, ${T.py(s)}px, ${-s}px)`;
+      world.appendChild(d); T.items.push({ el: d, s });
+    }
+    ENTRIES.forEach((e, i) => {
+      e.s = i * T_SPACING; e.x = T.px(e.s); e.y = T.py(e.s);
+      const b = makeStop(e, i, "above");
+      b.style.transform = `translate3d(${e.x}px, ${e.y}px, ${-e.s}px)`;
+      world.appendChild(b); T.items.push({ el: b, s: e.s, stop: true });
+    });
+    if (current === null) { T.camS = T.tS = T.minS(); }
+  },
+
+  frame() {
+    if (current === null) {
+      let target = 0;
+      const off = (0.5 - mouse.y) * 2;               // up = forward
+      if (mouse.inside && !hovering && Math.abs(off) > DEADZONE) {
+        const s = (Math.abs(off) - DEADZONE) / (1 - DEADZONE);
+        target = Math.sign(off) * s * s * T_SPEED;
+      }
+      speed += (target - speed) * 0.08;
+      T.tS = Math.min(T.maxS(), Math.max(T.minS(), T.tS + speed));
+      const look = T.tS + 700;                       // camera follows the road ahead
+      const steer = mouse.inside ? (mouse.x - 0.5) * 2 * T_STEER : 0;
+      T.tX = T.px(look) * 0.85 + steer;
+      T.tY = 0;
+    }
+    const k = current === null ? 0.12 : 0.06;
+    T.camS += (T.tS - T.camS) * k;
+    T.camX += (T.tX - T.camX) * k;
+    T.camY += (T.tY - T.camY) * k;
+    const yawT = current === null && mouse.inside ? (mouse.x - 0.5) * -8 : 0;
+    T.yaw += (yawT - T.yaw) * 0.06;
+    tilt.style.transform = `rotateY(${T.yaw}deg)`;
+    world.style.transform = `translate3d(${-T.camX}px, ${-T.camY}px, ${T.camS}px)`;
+    // fade things in from the distance, and out as you pass them
+    for (const it of T.items) {
+      const d = it.s - T.camS;
+      let o = d < 40 ? 0 : d < 260 ? (d - 40) / 220 : d > T_FAR ? 0 : d > T_FAR * 0.6 ? 1 - (d - T_FAR * 0.6) / (T_FAR * 0.4) : 1;
+      if (!it.stop) o *= 0.55;
+      if (it.o !== o) { it.el.style.opacity = o; it.el.style.visibility = o < 0.02 ? "hidden" : "visible"; it.o = o; }
+    }
+  },
+
+  zoomTo(e) {
+    const ahead = 280;                               // stop just in front of the year
+    const P = 1100, kk = P / (P + ahead);
+    T.tS = e.s - ahead;
+    T.tX = e.x;
+    T.tY = e.y + (stage.clientHeight * 0.28) / kk;   // year lands near the top of the screen
+  },
+
+  zoomOut(e) {
+    T.tS = Math.max(T.minS(), e.s - 500);
+  },
+};
+
+/* =====================================================================
+   SIDE MODE (earlier version, kept so it can be switched back)
+   ===================================================================== */
+const S = {
+  W: 0, H: 0, MID: 0, panX: 0, scale: 1, tx: 0, ty: 0, rotX: 0, rotY: 0, camZ: 0, zSpeed: 0,
+  waveY: x => S.MID + AMP * Math.sin((x / WAVELEN) * Math.PI * 2),
+  waveZ: x => USE_3D ? DEPTH * Math.sin((x / DEPTHLEN) * Math.PI * 2 + 1) : 0,
+  maxPan: () => Math.max(0, S.W - window.innerWidth),
+
+  build() {
+    S.H = stage.clientHeight; S.MID = S.H * 0.55;
+    const pad = window.innerWidth * 0.5;
+    S.W = pad * 2 + SPACING * (ENTRIES.length - 1);
+    world.innerHTML = "";
+    for (let x = -400; x <= S.W + 400; x += DOT_GAP) {
+      const near = (x - pad) / SPACING, ni = Math.round(near);
+      if (ni >= 0 && ni < ENTRIES.length && Math.abs(near - ni) * SPACING < 11) continue;
+      const d = document.createElement("div");
+      d.className = "wdot";
+      d.style.left = x + "px"; d.style.top = S.waveY(x) + "px";
+      d.dataset.z = S.waveZ(x);
+      world.appendChild(d);
+    }
+    ENTRIES.forEach((e, i) => {
+      const x = pad + i * SPACING, y = S.waveY(x);
+      e.x = x; e.y = y;
+      const b = makeStop(e, i, y <= S.MID ? "above" : "below");
+      b.style.left = x + "px"; b.style.top = y + "px";
+      b.dataset.z = S.waveZ(x);
+      world.appendChild(b);
+    });
+    S.setDepth(current === null);
+    S.apply();
+  },
+  setDepth(on) {
+    world.querySelectorAll("[data-z]").forEach(n => {
+      n.style.transform = `translateZ(${on ? n.dataset.z : 0}px)`;
+    });
+  },
+  apply() {
+    if (current === null) { S.tx = -S.panX; S.ty = 0; S.scale = 1; }
+    world.style.transform = `translate3d(${S.tx}px, ${S.ty}px, 0) scale(${S.scale})`;
+    tilt.style.transform = `translateZ(${S.camZ}px) rotateX(${S.rotX}deg) rotateY(${S.rotY}deg)`;
+  },
+  frame() {
+    if (current !== null || document.body.classList.contains("animating")) return;
+    let target = 0;
+    const off = (mouse.x - 0.5) * 2;
+    if (mouse.inside && !hovering && Math.abs(off) > DEADZONE) {
+      const s = (Math.abs(off) - DEADZONE) / (1 - DEADZONE);
+      target = Math.sign(off) * s * s * MAX_SPEED;
+    }
+    if (dragStart) target = 0;
+    speed += (target - speed) * RESPONSE;
+    S.panX = Math.min(S.maxPan(), Math.max(0, S.panX + speed));
+    if (USE_3D) {
+      // mouse up = fly into the screen, mouse down = pull back
+      let zt = 0;
+      const offY = (0.5 - mouse.y) * 2;
+      if (mouse.inside && !hovering && !dragStart && Math.abs(offY) > DEADZONE) {
+        const s = (Math.abs(offY) - DEADZONE) / (1 - DEADZONE);
+        zt = Math.sign(offY) * s * s * Z_SPEED;
+      }
+      S.zSpeed += (zt - S.zSpeed) * RESPONSE;
+      S.camZ = Math.min(Z_IN, Math.max(Z_OUT, S.camZ + S.zSpeed));
+      const tX = mouse.inside ? (mouse.y - 0.5) * -2 * TILT_X : 0;
+      const tY = mouse.inside ? (mouse.x - 0.5) * 2 * TILT_Y : 0;
+      S.rotX += (tX - S.rotX) * 0.06;
+      S.rotY += (tY - S.rotY) * 0.06;
+    }
+    S.apply();
+  },
+  zoomTo(e) {
+    S.rotX = 0; S.rotY = 0; S.camZ = 0; S.zSpeed = 0; S.setDepth(false);
+    S.scale = ZOOM;
+    S.tx = window.innerWidth / 2 - e.x * S.scale;
+    S.ty = S.H * 0.2 - e.y * S.scale;
+    animate(S.apply);
+  },
+  zoomOut(e) {
+    S.panX = Math.min(S.maxPan(), Math.max(0, e.x - window.innerWidth / 2));
+    S.setDepth(true);
+    animate(S.apply);
+  },
+};
+
+const M = MODE === "tunnel" ? T : S;
+
+function animate(fn) {
+  document.body.classList.add("animating");
+  fn();
+  clearTimeout(animate.t);
+  animate.t = setTimeout(() => document.body.classList.remove("animating"), 950);
+}
+
+function loop() { M.frame(); requestAnimationFrame(loop); }
+
+/* ---- shared: open / close a year ---- */
+function zoomTo(i) {
+  const e = ENTRIES[i];
+  current = i; speed = 0; hovering = false;
+  world.querySelectorAll(".stop").forEach(s => s.classList.remove("active"));
+  e.btn.classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  M.zoomTo(e);
+  document.body.classList.add("zoomed");
+  plane.classList.add("hidden");
+  panel.innerHTML = render(e);
+  panel.scrollTop = 0;
+  setTimeout(() => current === i && document.body.classList.add("open"), 650);
+}
+
+function zoomOut() {
+  if (current === null) return;
+  const e = ENTRIES[current];
+  current = null;
+  document.body.classList.remove("open", "zoomed");
+  world.querySelectorAll(".stop").forEach(s => s.classList.remove("active"));
+  M.zoomOut(e);
+}
+closeBtn.addEventListener("click", zoomOut);
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") zoomOut(); });
+
+/* ---- build the panel from content.js ---- */
+const empty = (label) => `<div class="slot">${label}</div>`;
+const has = v => typeof v === "string" && v.trim() !== "";
+
+function caption(b) {
+  if (!has(b.caption) && !has(b.credit)) return "";
+  return `<figcaption>${has(b.caption) ? b.caption : ""}${has(b.credit) ? ` <span class="credit">${b.credit}</span>` : ""}</figcaption>`;
+}
+
+function media(b) {
+  if ("image" in b) return has(b.image)
+    ? `<figure class="media"><img src="${b.image}" alt="${(b.caption || "").replace(/<[^>]+>/g, "").replace(/"/g, "&quot;")}" loading="lazy">${caption(b)}</figure>`
+    : `<figure class="media">${empty("[Image]")}</figure>`;
+  if ("youtube" in b) return has(b.youtube)
+    ? `<figure class="media"><div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${b.youtube}" title="${(b.caption || "Video").replace(/<[^>]+>/g, "").replace(/"/g, "&quot;")}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>${caption(b)}</figure>`
+    : `<figure class="media">${empty("[Video embed]")}</figure>`;
+  if ("vimeo" in b) return has(b.vimeo)
+    ? `<figure class="media"><div class="video"><iframe src="https://player.vimeo.com/video/${b.vimeo}" title="Video" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>${caption(b)}</figure>`
+    : `<figure class="media">${empty("[Video embed]")}</figure>`;
+  return "";
+}
+
+function linkCard(b) {
+  if (!has(b.link)) return empty("[Link embed]");
+  let host = "";
+  try { host = new URL(b.link).hostname.replace(/^www\./, ""); } catch (_) {}
+  return `<a class="linkcard" href="${b.link}" target="_blank" rel="noopener">
+      <span class="lc-label">${has(b.label) ? b.label : b.link}</span>
+      <span class="lc-source">${has(b.source) ? b.source : host} ↗</span>
+    </a>`;
+}
+
+const isMedia = b => b && ("image" in b || "youtube" in b || "vimeo" in b);
+
+function render(e) {
+  let html = `<div class="entry-head">
+      ${has(e.title) ? `<h2>${e.title}</h2>` : empty("[Entry title]")}
+      ${e.type === "film" ? (has(e.subtitle) ? `<p class="subtitle">${e.subtitle}</p>` : empty("[Film title · Director]")) : ""}
+    </div>`;
+  const blocks = e.blocks || [];
+  let side = 0;
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if ("p" in b) {
+      const text = has(b.p) ? `<p>${b.p}</p>` : empty("[Paragraph]");
+      if (isMedia(blocks[i + 1])) {            // paragraph + media side by side
+        html += `<div class="row ${side++ % 2 ? "flip" : ""}"><div class="text">${text}</div>${media(blocks[i + 1])}</div>`;
+        i++;
+      } else html += `<div class="text">${text}</div>`;
+    } else if (isMedia(b)) html += `<div class="solo">${media(b)}</div>`;
+    else if ("link" in b) html += linkCard(b);
+  }
+  return html;
+}
+
+/* ---- paper-airplane cursor: follows the mouse and points where it's heading ---- */
+let heading = 0, last = null;
+stage.addEventListener("mousemove", ev => {
+  const r = stage.getBoundingClientRect();
+  mouse.x = (ev.clientX - r.left) / r.width;
+  mouse.y = (ev.clientY - r.top) / r.height;
+  mouse.inside = true;
+  if (last) {
+    const dx = ev.clientX - last.x, dy = ev.clientY - last.y;
+    if (dx * dx + dy * dy > 9) {
+      const a = Math.atan2(dy, dx) * 180 / Math.PI;
+      const diff = ((a - heading + 540) % 360) - 180;
+      heading += diff * 0.35;
+    }
+  }
+  last = { x: ev.clientX, y: ev.clientY };
+  plane.style.transform = `translate(${ev.clientX}px, ${ev.clientY}px) rotate(${heading}deg)`;
+  if (current === null) plane.classList.remove("hidden");
+});
+stage.addEventListener("mouseleave", () => {
+  mouse.inside = false; plane.classList.add("hidden"); last = null;
+});
+
+/* ---- hold and drag to reposition (mouse or touch) ----
+   drag left/right = move through time, drag up/down = in/out of the depth.
+   Mouse flying pauses while you hold.                                      */
+const DRAG_Z = 2.2;       // how much up/down dragging moves you in depth
+let dragStart = null;
+viewport.addEventListener("pointerdown", ev => {
+  if (current !== null || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+  dragStart = { x: ev.clientX, y: ev.clientY,
+                pos: MODE === "tunnel" ? T.tS : S.panX, z: S.camZ };
+  moved = false; speed = 0; S.zSpeed = 0;
+});
+window.addEventListener("pointermove", ev => {
+  if (!dragStart) return;
+  const dx = ev.clientX - dragStart.x, dy = ev.clientY - dragStart.y;
+  if (dx * dx + dy * dy > 36) { moved = true; stage.classList.add("dragging"); }
+  if (!moved) return;
+  if (MODE === "tunnel") T.tS = Math.min(T.maxS(), Math.max(T.minS(), dragStart.pos - dx * 3));
+  else {
+    S.panX = Math.min(S.maxPan(), Math.max(0, dragStart.pos - dx));
+    if (USE_3D && ev.pointerType === "mouse")
+      S.camZ = Math.min(Z_IN, Math.max(Z_OUT, dragStart.z - dy * DRAG_Z));
+  }
+});
+window.addEventListener("pointerup", () => { stage.classList.remove("dragging"); });
+window.addEventListener("pointerup", () => { dragStart = null; setTimeout(() => moved = false, 0); });
+
+window.addEventListener("resize", () => { M.build(); if (current !== null) M.zoomTo(ENTRIES[current]); });
+M.build();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
