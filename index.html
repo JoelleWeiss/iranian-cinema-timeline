@@ -24,7 +24,31 @@
          font-family: Georgia, "Times New Roman", serif; }
   body.zoomed { overflow: hidden; }
 
-  /* ---- timeline stage (first screen) ---- */
+  /* ---- intro: synthesis paragraph above the timeline ---- */
+  #intro { position: relative; min-height: 100vh; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; padding: 72px 16px 120px; overflow: hidden; }
+  #intro .intro-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #intro .intro-bg circle { fill: var(--ink); opacity: .2; }
+  #intro h1 { position: relative; margin: 0 0 8px; font-weight: normal; font-size: clamp(30px, 5vw, 46px);
+              color: var(--accent); text-align: center; line-height: 1.15; }
+  #intro .intro-sub { position: relative; margin: 0 0 36px; color: var(--muted); font-size: 16px; text-align: center; }
+  #intro .card { position: relative; width: min(820px, 100%); border-radius: 26px; padding: 36px 40px; }
+  #intro .card h2 { margin: 0 0 16px; font-weight: normal; font-size: 22px; color: var(--accent); }
+  #intro .card p { font-size: 17px; line-height: 1.7; margin: 0 0 1em; }
+  #intro .card p:last-child { margin-bottom: 0; }
+  #proceed { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%);
+             display: flex; flex-direction: column; align-items: center; gap: 6px;
+             background: none; border: 0; cursor: pointer; color: var(--ink); font: 15px Georgia, serif; }
+  #proceed .arrow { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+                    animation: bob 1.8s ease-in-out infinite; }
+  #proceed .arrow svg { width: 20px; height: 20px; stroke: var(--accent); fill: none; stroke-width: 2.2;
+                        stroke-linecap: round; stroke-linejoin: round; }
+  #proceed:hover .arrow { animation-play-state: paused; transform: translateY(3px); }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+  @media (prefers-reduced-motion: reduce) { #proceed .arrow { animation: none; } }
+  @media (max-width: 700px) { #intro .card { padding: 24px 20px; border-radius: 20px; } }
+
+  /* ---- timeline stage ---- */
   #stage { position: relative; height: 100vh; overflow: hidden; cursor: none;
            user-select: none; -webkit-user-select: none; }
   header { position: absolute; top: 0; left: 0; right: 0; z-index: 5;
@@ -224,10 +248,21 @@
 </head>
 <body>
 
+<section id="intro">
+  <svg class="intro-bg" id="introBg" aria-hidden="true"></svg>
+  <h1 id="introTitle"></h1>
+  <p class="intro-sub" id="introSub"></p>
+  <div class="glass card" id="synthesis"></div>
+  <button id="proceed" aria-label="Proceed to the timeline">
+    <span>Proceed to the timeline</span>
+    <span class="arrow glass"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></span>
+  </button>
+</section>
+
 <section id="stage">
   <header>
-    <h1>[Site title]</h1>
-    <p>[Subtitle]</p>
+    <h1 id="stageTitle">[Site title]</h1>
+    <p id="stageSub">[Subtitle]</p>
   </header>
   <div id="viewport">
     <div id="tilt">
@@ -521,7 +556,7 @@ function zoomTo(i) {
   current = i; speed = 0; hovering = false;
   world.querySelectorAll(".stop").forEach(s => s.classList.remove("active"));
   e.btn.classList.add("active");
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  stage.scrollIntoView({ behavior: "smooth" });
   M.zoomTo(e);
   document.body.classList.add("zoomed");
   plane.classList.add("hidden");
@@ -542,7 +577,9 @@ closeBtn.addEventListener("click", zoomOut);
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") zoomOut(); });
 
 /* ---- build the panel from content.js ---- */
-const empty = (label) => `<div class="slot">${label}</div>`;
+/* empty slots show as dashed boxes only in draft view: add ?draft to the URL */
+const DRAFT = new URLSearchParams(location.search).has("draft");
+const empty = (label) => DRAFT ? `<div class="slot">${label}</div>` : "";
 const has = v => typeof v === "string" && v.trim() !== "";
 
 function caption(b) {
@@ -573,7 +610,8 @@ function linkCard(b) {
     </a>`;
 }
 
-const isMedia = b => b && ("image" in b || "youtube" in b || "vimeo" in b);
+const isMedia = b => b && ("image" in b || "youtube" in b || "vimeo" in b)
+  && (DRAFT || has(b.image) || has(b.youtube) || has(b.vimeo));   // skip empty media outside draft view
 
 function render(e) {
   let html = `<div class="entry-head">
@@ -709,11 +747,13 @@ window.addEventListener("pointerup", () => { dragStart = null; setTimeout(() => 
 window.addEventListener("resize", () => { M.build(); if (current !== null) M.zoomTo(ENTRIES[current]); });
 /* ---- works cited / disclaimer / about, from content.js ---- */
 function renderCited() {
-  const plain = t => t.replace(/<[^>]+>/g, "").replace(/^[\s"“'‘]+/, "").toLowerCase();
+  // MLA order: ignore tags, leading quotes, and a leading A / An / The
+  const plain = t => t.replace(/<[^>]+>/g, "").replace(/^[\s"“'‘]+/, "")
+    .replace(/^(a|an|the)\s+/i, "").toLowerCase();
   const cites = CITATIONS.filter(has).sort((a, b) => plain(a).localeCompare(plain(b)));
-  // turn bare URLs into links
-  const linkify = t => t.replace(/(^|[\s(])(https?:\/\/[^\s<)]+?)([.,;]?)(?=\s|$|\))/g,
-    (m, pre, url, punct) => `${pre}<a href="${url}" target="_blank" rel="noopener">${url}</a>${punct}`);
+  // turn URLs into links, including MLA-style ones written without https://
+  const linkify = t => t.replace(/(^|[\s(])((?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}\/[^\s<)]*?)([.,;]?)(?=\s|$|\))/gi,
+    (m, pre, url, punct) => `${pre}<a href="${/^https?:/.test(url) ? url : "https://" + url}" target="_blank" rel="noopener">${url}</a>${punct}`);
   document.getElementById("citations").innerHTML = cites.length
     ? cites.map(c => `<li>${linkify(c)}</li>`).join("")
     : `<li style="padding-left:0;text-indent:0">${empty("[Citation entries — MLA, sorted automatically]")}</li>`;
@@ -722,7 +762,7 @@ function renderCited() {
     ? ds.map(d => `<p>${d}</p>`).join("") : empty("[Disclaimer]");
   const a = ABOUT, lines = [];
   if (has(a.name)) lines.push(`<div>${a.name}</div>`);
-  const meta = [a.course, a.instructor, a.school, a.date].filter(has).join(" · ");
+  const meta = [a.major, a.school, a.year, a.course, a.instructor, a.date].filter(has).join(" · ");
   if (meta) lines.push(`<div class="muted">${meta}</div>`);
   if (has(a.email)) lines.push(`<div><a href="mailto:${a.email}">${a.email}</a></div>`);
   if (has(a.note)) lines.push(`<div class="muted">${a.note}</div>`);
@@ -746,8 +786,36 @@ window.addEventListener("resize", drawCitedBg);
 document.getElementById("toCited").addEventListener("click", () =>
   document.getElementById("cited").scrollIntoView({ behavior: "smooth" }));
 document.getElementById("toTop").addEventListener("click", () =>
-  window.scrollTo({ top: 0, behavior: "smooth" }));
+  stage.scrollIntoView({ behavior: "smooth" }));
+document.getElementById("proceed").addEventListener("click", () =>
+  stage.scrollIntoView({ behavior: "smooth" }));
 
+/* ---- intro: title + synthesis paragraph, from content.js ---- */
+function renderIntro() {
+  const I = typeof INTRO !== "undefined" ? INTRO : {};
+  document.getElementById("introTitle").innerHTML = has(I.title) ? I.title : "[Site title]";
+  document.getElementById("introSub").innerHTML = has(I.subtitle) ? I.subtitle : "[Subtitle]";
+  // the timeline header repeats the same title / subtitle
+  document.getElementById("stageTitle").innerHTML = has(I.title) ? I.title : "[Site title]";
+  document.getElementById("stageSub").innerHTML = has(I.subtitle) ? I.subtitle : "[Subtitle]";
+  const ps = (I.synthesis || []).filter(has);
+  document.getElementById("synthesis").innerHTML =
+    (has(I.heading) ? `<h2>${I.heading}</h2>` : "") +
+    (ps.length ? ps.map(p => `<p>${p}</p>`).join("") : empty("[Synthesis paragraph — why these films belong in conversation]"));
+  // faint dotted waves behind the glass card
+  const svg = document.getElementById("introBg"), sec = document.getElementById("intro");
+  const w = sec.clientWidth, h = sec.clientHeight;
+  let dots = "";
+  [[0.3, 70, 520], [0.7, 90, 640]].forEach(([yf, amp, len]) => {
+    for (let x = 0; x <= w; x += 13)
+      dots += `<circle cx="${x}" cy="${(h * yf + amp * Math.sin((x / len) * Math.PI * 2)).toFixed(1)}" r="1.6"/>`;
+  });
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML = dots;
+}
+window.addEventListener("resize", renderIntro);
+
+renderIntro();
 renderCited();
 drawCitedBg();
 M.build();
