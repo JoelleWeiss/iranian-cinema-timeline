@@ -162,7 +162,8 @@ const CITATIONS = [
 
 /* DISCLAIMERS — one paragraph per line (fair use, image credits, etc.) */
 const DISCLAIMERS = [
-  "This website was designed and coded by Claude, an AI model made by Anthropic. The research, writing, and analysis are by Joelle Weiss; Claude made grammar corrections only.",
+  "This website was designed and coded by Claude, an AI model made by Anthropic.",
+  "This is a non-commercial student project for FWIS 139 at Rice University. Film trailers, stills, and photographs are used for the purposes of education, commentary, and criticism under fair use. All rights belong to their respective owners.",
 ];
 
 /* ABOUT — your information, shown at the very bottom. Leave "" to hide a line. */
